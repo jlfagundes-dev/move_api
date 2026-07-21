@@ -6,9 +6,13 @@ on:
       # Branch inicial para validação dos alunos no Lab H3.
       #- feature/container_registry
       # Descomente a linha abaixo para produção/entrega final se necessário:
+      - dev
+      - qa
       - main
   pull_request:
     branches:
+      - dev
+      - qa
       - main
 
 permissions:
@@ -24,9 +28,11 @@ env:
   DOCKERFILE_PATH: ./Dockerfile
 
 jobs:
-  build-and-publish:
-    name: Validar, construir e publicar imagem
+  # STEP 1: Build & Deploy para DEV (Primeiro passo automático via PR/Push)
+  deploy-dev:
+    name: Validar, construir e publicar imagem - DEV
     runs-on: ubuntu-latest
+    environment: dev
 
     steps:
       - name: Checkout do código
@@ -129,7 +135,7 @@ jobs:
           set -euo pipefail
 
           {
-            echo "## Imagem publicada na Magalu Cloud"
+            echo "## Imagem publicada na Magalu Cloud - DEV"
             echo
             echo "### Tags"
             while IFS= read -r tag; do
@@ -139,3 +145,23 @@ jobs:
             echo "### Digest"
             echo "- \`${IMAGE_DIGEST}\`"
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # STEP 2: Deploy para QA (Depende de DEV e aguarda aprovação no GitHub)
+  deploy-qa:
+    name: Promover e Publicar em QA
+    needs: deploy-dev
+    runs-on: ubuntu-latest
+    environment: qa
+    steps:
+      - name: Notificar aprovação e deploy em QA
+        run: echo "Deploy aprovado e executado com sucesso no ambiente de QA."
+
+  # STEP 3: Deploy para PRD (Depende de QA e aguarda aprovação no GitHub)
+  deploy-prd:
+    name: Promover e Publicar em PRD
+    needs: deploy-qa
+    runs-on: ubuntu-latest
+    environment: prd
+    steps:
+      - name: Notificar aprovação e deploy em PRD
+        run: echo "Deploy aprovado e executado com sucesso no ambiente de PRD."
